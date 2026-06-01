@@ -1,0 +1,44 @@
+{
+  "B07B4MR6YG": {
+    "cat": "CHAIR",
+    "pred_m": 0.9884112477302551,
+    "gt_m": 0.9842,
+    "rel": 0.004278853617410245,
+    "img": "/root/autodl-tmp/cv/abo/images_full/5d_5dd5e343.jpg"
+  },
+  "B07PC1PDXG": {
+    "cat": "SOFA",
+    "pred_m": 1.7842016220092773,
+    "gt_m": 1.8212,
+    "rel": 0.020315384356865026,
+    "img": "/root/autodl-tmp/cv/abo/images_full/b6_b62f4e5b.jpg"
+  },
+  "B07B4M597B": {
+    "cat": "OTTOMAN",
+    "pred_m": 0.9170053005218506,
+    "gt_m": 0.9144,
+    "rel": 0.002849191296861981,
+    "img": "/root/autodl-tmp/cv/abo/images_full/46_463487d4.jpg"
+  },
+  "B07HSDPS5H": {
+    "cat": "STOOL_SEATING",
+    "pred_m": 0.9508546590805054,
+    "gt_m": 0.9398,
+    "rel": 0.011762778336353908,
+    "img": "/root/autodl-tmp/cv/abo/images_full/7d_7df3dbb0.jpg"
+  },
+  "B07B4Y45H5": {
+    "cat": "BED",
+    "pred_m": 1.879190444946289,
+    "gt_m": 2.1844,
+    "rel": 0.13972237458968642,
+    "img": "/root/autodl-tmp/cv/abo/images_full/4f_4ff0b5cb.jpg"
+  },
+  "B01557QQSW": {
+    "cat": "DRESSER",
+    "pred_m": 1.3907649517059326,
+    "gt_m": 0.98,
+    "rel": 0.4191479099040129,
+    "img": "/root/autodl-tmp/cv/abo/images_full/e2_e26ab652.jpg"
+  }
+}

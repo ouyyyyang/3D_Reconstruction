@@ -1,0 +1,4 @@
+[MVGenEval] step=0 succ=6/6 r3_err_med=0.2500
+[MVGenEval] step=250 succ=6/6 r3_err_med=0.1467
+[MVGenEval] step=500 succ=6/6 r3_err_med=0.0395
+[MVGenEval] step=750 succ=6/6 r3_err_med=0.0393

@@ -1,0 +1,11 @@
+# 大二进制产物不入库（网格 / 贴图 / 权重 / 缓存），存于云端 /root/autodl-tmp/cv，可由代码重新生成
+*.glb
+*.obj
+*.mtl
+*.jpg
+*.ckpt
+*.pt
+*.ms_upload_cache
+*.log
+.DS_Store
+__pycache__/
