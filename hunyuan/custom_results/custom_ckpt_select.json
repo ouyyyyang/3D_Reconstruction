@@ -1,0 +1,32 @@
+{
+  "ABO-750(warmstart\u57fa\u7ebf)": {
+    "ckpt": "/root/autodl-tmp/cv/Hunyuan3D-2.1-code/hy3dshape/output_folder/abo_mv_v1/ckpt/ckpt-step=00000750.ckpt",
+    "n": 20,
+    "r3_err_med": 0.027270540858250952,
+    "lora_tensors": 336
+  },
+  "custom-step100": {
+    "ckpt": "/root/autodl-tmp/cv/Hunyuan3D-2.1-code/hy3dshape/output_folder/custom_ft/ckpt/ckpt-step=00000100.ckpt",
+    "n": 18,
+    "r3_err_med": 0.040963069512066005,
+    "lora_tensors": 336
+  },
+  "custom-step200": {
+    "ckpt": "/root/autodl-tmp/cv/Hunyuan3D-2.1-code/hy3dshape/output_folder/custom_ft/ckpt/ckpt-step=00000200.ckpt",
+    "n": 19,
+    "r3_err_med": 0.034610777203690324,
+    "lora_tensors": 336
+  },
+  "custom-step300": {
+    "ckpt": "/root/autodl-tmp/cv/Hunyuan3D-2.1-code/hy3dshape/output_folder/custom_ft/ckpt/ckpt-step=00000300.ckpt",
+    "n": 19,
+    "r3_err_med": 0.04283359201137282,
+    "lora_tensors": 336
+  },
+  "custom-step400": {
+    "ckpt": "/root/autodl-tmp/cv/Hunyuan3D-2.1-code/hy3dshape/output_folder/custom_ft/ckpt/ckpt-step=00000400.ckpt",
+    "n": 19,
+    "r3_err_med": 0.029776193428496467,
+    "lora_tensors": 336
+  }
+}

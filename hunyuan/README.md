@@ -50,7 +50,7 @@
 
 - 20/20 全部生成有效 mesh（不崩），18/20 物体上优于 base+MV；比单视角 base(r3≈0.072) 也好 2.3×。
 - **代价**：推理需物体的多张视图（单图→多图）——这是解掉薄轴不可观测的前提。
-- **待办（需 GPU）**：补一张 base vs 微调的薄轴渲染对比图存入本目录。
+- **定性对比图**：`relscale_compare/panel.png`（5 个最扁 held-out 物体，4 列 `[GT | base单图(原生) | base+多视角(OOD) | MV-LoRA(ours)]`，斜视+侧视）。另在 [custom_results/abo_figure/](custom_results/abo_figure/) 有**拆成独立列的干净图**（输入 / 基线 / 本文，可直接放进论文 figure）——以 B06X3W3YQD 扁物为例：base+多视角 r3=0.530（增厚成碎块）→ **MV-LoRA r3=0.012（复原成薄片）**，GT r3=0.009。
 
 ## texture/ — 纹理质量量化评估（标准指标，40 物体）+ Paint 主模型 LoRA 微调
 
@@ -73,3 +73,26 @@
 - 注：正面 LPIPS/PSNR 绝对值也不高，因 Hunyuan 按照片**重画材质、非像素级复刻** GT 布料——正面是可达上限、背面在其下。
 
 **Paint 主模型 LoRA 微调（✅ 跑通，初步无增益）**：做了显存手术（向 Paint UNet 注入 LoRA 只训 11.56M + 对 unet/unet_dual 双双梯度检查点 + spawn）把单卡显存从 30GB(OOM)降到 18GB，训练 150 步落盘 LoRA ckpt(134MB，896 key 全 LoRA + 优化器)。推理注入 LoRA(896/896 匹配)后初步评估 2/10 物体（渲染端数据 bug 致中断）：LPIPS 几乎不变、CLIP-I 微降 → **小 LoRA 微调未带来纹理增益**，与「背面本质欠定」一致。完整 10 物体评估 + 微调 ckpt 下载待 GPU。详见 [REPORT.md](REPORT.md) 第三节。
+
+## custom_results/ — 自制数据集 跨域泛化 + 域适应实验（✅ 做成）
+
+> 用 ModelScope `authcu/cv_custom_data`（100 个 ABO 外的多样物体：乐器/车/角色/建筑/工具…）验证相对尺度 MV-LoRA 的**外部有效性**。完整方法/结果见 [custom_dataset_experiment_REPORT.md](custom_dataset_experiment_REPORT.md)。
+
+**① 零样本泛化（100 物体，r3 误差中位）**
+
+| 方法 | 全部 | 扁物(26) | 厚物(74) |
+|---|---|---|---|
+| 单视角 base | 0.0825 | 0.0512 | 0.0973 |
+| base+多视角 | 0.1353 | 0.0948 | 0.1408 |
+| **ABO-LoRA 零样本(ours)** | **0.0469** | **0.0245** | **0.0588** |
+
+ABO 训的 MV-LoRA **零样本迁到全新自制数据**：整体比 base+多视角好 **2.9×**、扁物 **3.9×**，逐物体 **71/100** 胜 base+多视角 → 薄轴修正是**可泛化的方法能力**，非 ABO 过拟合。
+
+**② 域适应微调（留出 20 物体）**：从 ckpt-750 热启动续训 80 自制物体，最优 step400 r3=0.0298 ≈ 零样本 0.0273（**未超零样本**）→ 方法泛化已足够强，**无需按域重训**（小数据微调易漂移，有价值的 null result）。
+
+**产物**：
+- `custom_baseline.json` / `custom_mv_eval.json` / `custom_ckpt_select.json`：三/四方法 r3 评估
+- `custom_scatter_zeroshot.png`：三方法 GT-vs-预测散点（扁物从散乱高位→紧贴对角线）
+- [`abo_figure/`](custom_results/abo_figure/)：ABO 定性三联（输入/基线/本文，独立列图）
+- [`custom_figure/`](custom_results/custom_figure/)：自制数据定性三联（opulent_rug / stone-wall：base+多视角增厚→MV-LoRA 复原）+ `composite_panel.png`（6 物体 4 列合成）
+- 代码：[`code/custom_generalization/`](code/custom_generalization/)（baseline/mv_eval/prep/ckpt_select/lora_eval/panel/scatter + 训练配置）
