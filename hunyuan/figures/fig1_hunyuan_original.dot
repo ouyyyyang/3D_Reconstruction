@@ -1,0 +1,33 @@
+digraph G {
+  rankdir=LR; bgcolor="white"; nodesep=0.35; ranksep=0.5;
+  node [shape=box, style="rounded,filled", fontname="Arial Unicode MS", fontsize=11, margin="0.14,0.09"];
+  edge [fontname="Arial Unicode MS", fontsize=9, color="#555555"];
+  graph [fontname="Arial Unicode MS", fontsize=13, labelloc="t"];
+
+  label="图1  原版 Hunyuan3D-2.1：单图三维重建（Shape 形状 → Paint 上色，两阶段）";
+  in1 [label="输入\n单张图片", shape=oval, style="filled", fillcolor="#F2F2F2", color="#888888"];
+
+  subgraph cluster_shape {
+    label="Shape 形状分支"; style="rounded"; color="#5B7FB5"; bgcolor="#F7F9FC";
+    ip  [label="ImageProcessorV2\n去背景 / 缩放 518", style="rounded,filled", fillcolor="#E8EEF7", color="#5B7FB5"];
+    enc [label="SingleImageEncoder →\nDinoImageEncoder\nDINOv2-large（单视角）\n→ 1370 token, dim 1024", style="rounded,filled", fillcolor="#E8EEF7", color="#5B7FB5"];
+    dit [label="Shape-DiT  HunYuanDiTPlain\nflow-matching(velocity)\ndepth21 / hidden2048\nMoE 6层×8专家, ~3.4B\n去噪 4096 latent\n(图像 token 作 cross-attn 条件)", style="rounded,filled", fillcolor="#E8EEF7", color="#5B7FB5"];
+    vae [label="ShapeVAE decoder\n隐式场 → marching cubes", style="rounded,filled", fillcolor="#E8EEF7", color="#5B7FB5"];
+    mesh [label="归一化网格\n(最长边≈2, 无单位\n★无绝对尺度)", style="rounded,filled", fillcolor="#E8EEF7", color="#5B7FB5"];
+    ip -> enc -> dit -> vae -> mesh;
+  }
+
+  subgraph cluster_paint {
+    label="Paint 上色分支 (paintpbr-v2-1)"; style="rounded"; color="#5B7FB5"; bgcolor="#F7F9FC";
+    paint [label="多视角 UNet（SD2.1, num_view=6）\n+ DINOv2-giant 条件\n内部: unet + 深拷贝 unet_dual\n→ 6 视角 PBR(albedo + 金属-粗糙)", style="rounded,filled", fillcolor="#E8EEF7", color="#5B7FB5"];
+    bake  [label="反投影烘焙\n→ UV 贴图", style="rounded,filled", fillcolor="#E8EEF7", color="#5B7FB5"];
+    paint -> bake;
+  }
+
+  out [label="带 PBR 材质的\n三维网格", style="rounded,filled", fillcolor="#E2EFDA", color="#548235", penwidth=2];
+
+  in1 -> ip;
+  mesh -> paint [label="mesh"];
+  in1 -> paint [label="+ 原始照片", style=dashed, constraint=false];
+  bake -> out;
+}

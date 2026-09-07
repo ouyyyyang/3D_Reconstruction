@@ -1,0 +1,32 @@
+# Local environments and third-party repositories
+.venv/
+venv/
+external/
+.env
+.env.*
+!.env.example
+
+# Datasets, weights and generated geometry
+data/
+outputs/
+logs/
+*.ckpt
+*.pth
+*.pt
+*.safetensors
+*.ply
+*.glb
+*.obj
+*.mtl
+*.npz
+*.npy
+*.zip
+*.tar
+*.tar.gz
+
+# Python and editor caches
+__pycache__/
+*.pyc
+.DS_Store
+.idea/
+.vscode/

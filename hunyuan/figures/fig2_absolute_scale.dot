@@ -1,0 +1,19 @@
+digraph G {
+  rankdir=TB; bgcolor="white"; nodesep=0.35; ranksep=0.5;
+  node [shape=box, style="rounded,filled", fontname="Arial Unicode MS", fontsize=11, margin="0.14,0.09"];
+  edge [fontname="Arial Unicode MS", fontsize=9, color="#555555"];
+  graph [fontname="Arial Unicode MS", fontsize=13, labelloc="t"];
+
+  label="图2  绝对尺度修改：复用冻结编码器 + 新增回归头（旁挂模块，不改 Hunyuan 生成权重）";
+  in1 [label="输入：单张图片", shape=oval, style="filled", fillcolor="#F2F2F2", color="#888888"];
+  enc [label="Hunyuan DINOv2-large 编码器（冻结）\n复用 Shape 分支同一个 → 取 cls token (1024 维)", style="rounded,filled", fillcolor="#E8EEF7", color="#5B7FB5"];
+  head [label="回归头（新增，唯一可训 ~0.3M）\nLayerNorm → Linear(1024→256) → GELU\n→ Dropout(0.3) → Linear(256→1)\n预测 ŷ = log(最长边 / 米)", style="rounded,filled", fillcolor="#FFF2CC", color="#C99A1E", penwidth=2];
+  loss [label="训练损失：SmoothL1 / Huber（在 log 尺寸上回归）\n────────────────\nŷ = Head(DINOv2 的 cls 特征)\ny  = ln(真实最长边 S，单位米)\nd = ŷ − y\nL = 0.5·d²       若 |d| < 1\nL = |d| − 0.5    否则\n────────────────\n推理: Ŝ = exp(ŷ)，归一化网格整体 ×Ŝ\n(在 log 空间回归 → 大/小物体相对误差被均衡对待)", shape=note, style="filled", fillcolor="#FDE9E9", color="#C00000", fontcolor="#900000", fontsize=10];
+  scale [label="Ŝ = exp(ŷ)\n归一化网格 ×Ŝ", style="rounded,filled", fillcolor="#FFF2CC", color="#C99A1E", penwidth=2];
+  out [label="带真实尺寸(米)的网格\n尺寸相对误差中位 7.68%（基线 19.5%）", style="rounded,filled", fillcolor="#E2EFDA", color="#548235", penwidth=2];
+  note [label="性质：只“读”编码器特征 + 外接头；\n不进入 / 不改动 Shape-DiT 与 VAE 的生成。", shape=box, style="rounded,dashed,filled", fillcolor="#FAFAFA", color="#999999", fontcolor="#555555", fontsize=10];
+
+  in1 -> enc -> head -> scale -> out;
+  head -> loss [label="训练时", style=dashed, color="#C00000", fontcolor="#C00000", constraint=false];
+  scale -> note [style=invis];
+}

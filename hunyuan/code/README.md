@@ -7,7 +7,7 @@
 - `diag_fm_loss.py`：base 模型 matched vs shuffled 配对的 FM loss（证 FM 对条件不敏感）。
 - `diag_tbin.py`：FM loss 按时间 t 分桶（高 t 也无条件信号）。
 - `char_relative.py`：60 val 失败指纹（r3 分轴/有符号偏差/扁厚分组/三域）。
-- `char_viewrender.py`：多视角可观测性（同物体 r3 随视角 0.002↔1.0）。
+- `char_viewrender.py`：多视角可观测性（同物体 r3 随视角 0.006↔1.0）。
 - `mv_baseline.py`：base+多视角 zero-shot 基线（崩/更差）。
 
 ## relative_scale_mv/ — 多视角 LoRA 微调（主线成果）

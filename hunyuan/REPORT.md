@@ -11,7 +11,7 @@
 单张图片重建三维形状时存在三类**尺度模糊**，本项目逐一定位并处理，贡献均落在 Hunyuan3D-2.1 主干上：
 
 1. **绝对尺度**（物体真实物理大小，米）：Hunyuan 输出无单位归一化网格。**冻结 Hunyuan 自带的 DINOv2 图像编码器 + 轻量回归头**预测真实最长边，尺寸相对误差中位数 **7.68%**，较"类别均值"先验基线（19.5%）**提升 2.5×**，逐类别 27/33 类胜出。
-2. **相对尺度**（长宽高比例，尤其最薄轴）：诊断证明这是**单视角下"厚度不可观测"的信息问题**，而非模型能力问题。改用 Hunyuan 原生**多视角编码器 `DinoImageEncoderMV`** 提供条件 + **LoRA 微调 Shape-DiT 的 cross-attention**，最薄轴误差 r3 从 0.144 降到 **0.031（4.6×）**，20/20 全部生成有效网格。
+2. **相对尺度**（长宽高比例，尤其最薄轴）：诊断证明这是**单视角下"厚度不可观测"的信息问题**，而非模型能力问题。改用 Hunyuan 原生**多视角编码器 `DinoImageEncoderMV`** 提供条件 + **LoRA 微调 Shape-DiT 的 cross-attention**，最薄轴误差 r3 中位降到 **0.031**：较 Hunyuan 原生单视角基线（≈0.072）好 **2.3×**（自制数据集同集配对 0.0825→0.0469），较"朴素多视角"OOD 消融（0.144）好 4.6×，20/20 全部生成有效网格。
 3. **纹理质量**（背面/不可见区）：用标准指标（LPIPS/PSNR/SSIM/CLIP-I/CMMD）量化，结论是"背面有可测的轻度退化、无重大短板"。进一步对 **Paint 主模型做 LoRA 微调**（含显存手术把 32 GB OOM 压到 18 GB 跑通），**完整 10 物体评估确认无纹理增益**（base≈FT），与"背面本质欠定"一致——纹理这条线的贡献在**量化评估**，不在微调（诚实的负结果）。
 
 ---
@@ -42,6 +42,8 @@ Hunyuan3D-2.1 从单张图片生成带 PBR 材质的三维网格，但其输出�
 **纹理分支（Paint）** `hunyuan3d-paintpbr-v2-1`：基于 SD2.1 的**多视角 UNet**（`num_view=6`）+ DINOv2 条件，按输入照片为给定网格生成多视角 **PBR**（albedo + metallic-roughness），再反投影烘焙到 UV 贴图。
 
 > 本项目的三处改动分别作用于：**条件器特征**（绝对尺度）、**Shape-DiT 的 cross-attention**（相对尺度）、**Paint UNet 的 attention**（纹理）。
+>
+> *可复现性说明*：上述主干规格（depth/hidden/MoE/参数量/token 数等）与 LoRA 注入位点引自云端 Hunyuan3D-2.1 官方源码，**本仓库不含该源码**（`external/` 仅放 VGGT 等）。本地可直接核验的是 `code/relative_scale_mv/abo_dit_mv_train.yaml`（rank 16、view_num 4、target_modules `to_q/to_k/to_v/out_proj`、z_scale_factor 1.00395）。
 
 ---
 
@@ -83,16 +85,30 @@ Hunyuan3D-2.1 从单张图片生成带 PBR 材质的三维网格，但其输出�
 
 **模型 C（消融，端到端 LoRA 微调 DINOv2）**
 - LoRA(r=16, α=32) 作用于 DINOv2 的 query/key/value/dense + 训回归头，带数据增广（RandomResizedCrop294 / HFlip / ColorJitter）、bf16、梯度检查点，AdamW `lr=3e-4`。
-- 结果 **8.95%，未胜过冻结版 B**（小数据上微调大编码器过拟合）→ 故最终采用 B。
+- 结果 **8.95%，未胜过冻结版 B**（小数据上微调大编码器过拟合）→ 故最终采用 B。（模型 C 的训练/评估在云端 AutoDL，eval 产物未随仓库归档；可本地复现的是模型 B，见 `absolute_scale/abs_eval.json`。）
 
 > 另有早期探索脚本 `train_scale.py`（timm 通用骨干 resnet50/ViT，224px、ImageNet 归一化），仅作基线对照，**非最终上报模型**；最终模型用的是 Hunyuan 自己的编码器（贡献作用于主干）。
 
 ### 4.2 相对尺度 —— 多视角条件 + LoRA 微调 Shape-DiT（主线成果）
 
-**诊断（先证伪、再定方案）**
-- 误差几乎全在**最薄轴 r3**；可观测轴 r2 误差仅 ~0.06，**DiT 本身不差**。
-- **决定性实验**（`char_viewrender.py`）：同物体同 DiT，**仅换相机角度，r3 在 0.002↔1.0 剧烈摆动**（镜子正面 0.40/侧面 0.02；项圈正面 1.0/俯视 0.006）→ 薄轴沿视线时不可观测，模型只能吐先验（扁物增厚 r3_bias **+0.187**）。
-- **证伪两条朴素路线**：① base 直接喂多视角(zero-shot) OOD 不可用；② 单视角 FM-loss 微调**无信号**——base 模型 matched(图i,网格i) 与 shuffled(图i,网格j) 的 flow-matching loss 几乎相等（1.52 vs 1.48，全 t 段 Δ≈0），损失对条件/比例不敏感；首夜整夜 LoRA（lr1e-4/37000步）从 step1000 起单调崩塌（"no surface"）= 负结果。VAE 经 round-trip 验证非瓶颈。
+**诊断（先证伪、再定方案）** —— 本节是相对尺度方法的 motivation，先把度量讲清楚，再用数据逐一定位根因。
+
+**度量怎么算**：把生成网格和 GT 网格各算一个**有向包围盒（OBB）**，三条边长由大到小记 `d₁ ≥ d₂ ≥ d₃`，定义两个**纯形状比例**（与物体绝对大小无关，只看"扁不扁"）：
+- **`r2 = d₂/d₁`**（中间轴 ÷ 最长轴；两条长轴通常都落在物体轮廓里 → **可观测**）；
+- **`r3 = d₃/d₁ = 最薄轴 ÷ 最长轴`**（**r3→0** 是薄片/billboard，**r3→1** 是立方/球；这就是要解的"薄轴比例"）。
+
+**误差 = 生成比例与 GT 比例之差**：绝对误差 `|r̂3 − r3|`（取中位数记 `r3_abs_med`），有符号误差 `r̂3 − r3`（取均值记 `r3_signed_mean`，**正 = 被增厚、负 = 被削薄**）。诊断在 60 个物体上分三种输入跑（`code/relative_scale_diag/char_relative.py`）：`rend` = GT 网格渲的**干净单视角**（DiT 先验，含 VAE 解码）、`real` = **真实单照片**、`vrt` = GT 表面只过 ShapeVAE **编码→解码的自重建**（VAE round-trip，**不含 DiT**）。三者构成误差分解 `vrt(VAE极限) ≤ rend(DiT单视角先验) ≤ real(再叠条件域差)`，用来看误差主要加在哪一段。
+
+**发现一：错的是薄轴，而且是"回归到均值"的系统性偏差，不是 DiT/VAE 算力问题。** 按 r3 把物体分扁（r3<0.2）/厚（r3≥0.2），看**有符号**误差：**扁物被系统性增厚 `r3_signed = +0.187`、厚物被削薄 `−0.078`**（rend 单视角）——这是"输入看不到厚度 → 吐一个先验厚度"的典型签名（注意：不分组时正负相消、中位只有 0.028，**必须拆开扁/厚才看得见**）。同时**可观测轴 r2 的绝对误差仅 ~0.06**，而 **VAE 自重建（vrt）的 r3 误差只有 0.008**（≪ rend 的 0.077）→ **误差几乎全加在"DiT 在单视角下猜薄轴"这一段，VAE 与可观测轴都没问题**。
+
+**发现二（决定性）：同物体、同 DiT，只换相机角度，r3 在 `0.006↔1.0` 之间剧烈摆动**（`char_viewrender.py`）。镜子：正面 0.40 / 侧面 0.02；项圈：正面 1.0（被当成立方体）/ 俯视 0.006（完美贴合 GT）。→ **薄轴沿视线方向时，在单张图里根本不可观测**，模型只能猜先验；换到能看见厚度的视角，r3 立刻恢复。**这把根因钉死成"信息缺失"（单视角看不到），而非"模型能力不足"**——也直接指向解法：**多视角**。
+
+**发现三：两条朴素路线先被证伪，免得白训。**
+- ① **base 直接喂多视角（zero-shot）**：stock DiT 没在多视角条件上训练过，属分布外（OOD），生成崩坏、不可用。
+- ② **单视角下用 FM-loss 微调：根本没有可学的梯度信号。** 把（图 i，网格 i）**正确配对** vs（图 i，网格 j）**随机打乱配对**喂给 base，两者 flow-matching loss **几乎相等（matched 1.52 vs shuffled 1.48，差仅 0.04；按扩散时间 t 分 10 段每段 Δ≈0.001、还时正时负）**——**损失对"图和网格配得对不对"几乎不敏感**，自然学不到比例信息。果然首夜整夜 LoRA（lr 1e-4 / 37000 步）从 step 1000 起单调崩坏（"no surface"）= 负结果。
+- **VAE 已排除**：上面 vrt 的 round-trip r3 误差仅 0.008，VAE 不是瓶颈。
+
+> **结论（承接方法）**：相对尺度的根因是**单视角下薄轴几何不可观测**（信息问题），且单视角的 FM 训练对条件无信号。两者指向同一解法——**引入多视角**：既让薄轴变可观测，又让 FM loss 终于带上条件信号、可被微调学到（见下"方法"）。
 
 **方法**
 - **条件**：Hunyuan 原生 `DinoImageEncoderMV`（DINOv2-large，`view_num=4`，逐视角过编码器 + **固定 sincos 视角嵌入、无新增可学参数**，拼成 4×1370 token）。**多视角让厚度可观测 → FM loss 终于有信号**（训练 loss 真实波动）。
@@ -111,7 +127,7 @@ Hunyuan3D-2.1 从单张图片生成带 PBR 材质的三维网格，但其输出�
 - peft `inject_adapter_in_model` 向 Paint UNet **注入 LoRA**（rank 16，q/k/v/to_out.0），冻结主干，**可训参数仅 11.56M**；
 - 对 `unet` 与 `unet_dual` **双双开梯度检查点**（双 UNet 激活翻倍是 OOM 根因）；
 - `spawn` 启动法修 fork-CUDA 死锁、DDP `find_unused_parameters=True`。
-- **结果：显存 30 GB → 18 GB**。配置 lr 1e-5、num_view 6、view_size 512、grad-accum 4、grad-clip 1.0；训练 150 优化步（= 150 物体上 4 epoch）落盘 LoRA ckpt：**134 MB，896 个 key 全为 LoRA + 最新一步优化器**（`on_save_checkpoint` 过滤、`save_top_k=0`/`save_last` 只留一个）。
+- **结果：显存 30 GB → 18 GB**。配置 lr 1e-5、num_view 6、view_size 512、grad-accum 4、grad-clip 1.0；训练 150 优化步（= 150 物体上 4 epoch）落盘 LoRA ckpt：**133.5 MB 完整训练 ckpt（896 个 key 全为 LoRA + 最新一步优化器状态）**（`on_save_checkpoint` 过滤、`save_top_k=0`/`save_last` 只留一个）；部署用的精简推理 ckpt 去掉优化器后仅 **44 MB**（`models/texture/paint_lora.ckpt`，同 896 个 LoRA key）。
 - 这证明纹理侧贡献同样**真正作用于 Paint 主模型**。
 
 ---
@@ -150,7 +166,7 @@ Hunyuan3D-2.1 从单张图片生成带 PBR 材质的三维网格，但其输出�
 - **逐类别 27/33 类胜过基线**：CHAIR 0.136→0.047、SOFA 0.140→0.048、RUG 0.228→0.056、LAMP 0.563→0.100、TABLE 0.400→0.126、BED 0.116→0.026…
 - **输的类**（6/33）：WALL_ART 0.269→0.375、MATTRESS、PLANTER、CURTAIN 等——绝对尺寸物理欠定（壁画大小任意）或高度标准化（床垫尺码固定，基线已极准）。
 - **意义**：基线"不看图"，模型用了图像 → 好 2.5×，证明**图像在类别先验之外确实带来尺寸信息**。
-- **消融**：端到端 LoRA(模型 C) 8.95% < 冻结线性探针(B) 7.68%。
+- **消融**：端到端 LoRA(模型 C) rel_med **8.95%，劣于**冻结线性探针(B) 7.68%（模型 C eval 在云端，未随仓库归档）。
 - 文件：`absolute_scale/{abs_eval.json, abs_eval.log, abs_viz.png}`、模型 `absolute_scale/model/scale_head_B_frozen.pt`。
 
 ### 6.2 相对尺度（✅ 主线成果）
@@ -159,13 +175,17 @@ Hunyuan3D-2.1 从单张图片生成带 PBR 材质的三维网格，但其输出�
 
 **最终评估**（ckpt-750，20 held-out，配对）：
 
-| 分组 | base+MV (before) | **MV-LoRA (after)** | 提升 |
+| 分组 | base+多视角（朴素, OOD 消融） | **MV-LoRA (ours)** | LoRA 消融增益 |
 |---|---|---|---|
 | 全部 (20) | 0.144 | **0.031** | 4.6× |
 | **扁物体 (12)** | 0.118 | **0.028** | 4.2× |
 | 厚物体 (8) | 0.170 | 0.052 | 3.3× |
 
-- **20/20 全部生成有效网格（不崩）**，**18/20** 物体优于 base+MV；与单视角 base 参考 r3≈0.072 相比也好 **2.3×**。
+> **基线口径（与 6.4b 一致，避免把 OOD 当 before）**：相对尺度有三个可比条件——(a) **原生单视角 base**（Hunyuan 出厂用法，喂 1 图），薄轴沿视线不可观测 = 问题本身，r3 误差参考 ≈0.072（出自 `relative_scale/summary.json` 单视角诊断集 n≈60，**与此处 20 物体非同一集**，属跨集参考）；(b) **base+多视角（朴素，OOD）**，把 4 视角直接喂没学过多视角的 stock DiT → 分布外，反而更差（0.144；6.4b 最扁 5 物上更崩到 0.229）；(c) **MV-LoRA（本文）** 0.031。
+
+- 上表 **4.6×** 是**固定多视角条件、仅开关 LoRA 的消融**（隔离 LoRA 贡献）；base+多视角属 OOD，**仅作消融、非部署基线**。
+- **面向部署的公平对比 = MV-LoRA（0.031）vs 原生单视角（≈0.072）≈ 2.3×**；自制数据集上有**同集完全配对**的更硬证据：同 100 物体，原生单视角 0.0825 → MV-LoRA 零样本 0.0469（1.76×，见 README §custom）。
+- **20/20 全部生成有效网格（不崩）**，**18/20** 物体优于 base+多视角（消融口径）。
 - 逐物体示例：B073P17RRM 0.150→0.003、B075HXJY3Y 0.204→0.001、B073P1F34X 0.479→0.026。
 - 文件：`relative_scale_multiview/{mv_final_eval_v2.json, mvgen_eval_train_v2.txt}`、模型 `.../model/mv_lora_ckpt-step750.ckpt`；诊断存档 `relative_scale/`。
 
@@ -179,7 +199,7 @@ Hunyuan3D-2.1 从单张图片生成带 PBR 材质的三维网格，但其输出�
 | **非对称 (20)** | 0.311 / 0.326 | 0.863 / **0.830** |
 | 对称/扁 (20) | 0.121 / 0.124 | 0.895 / 0.894 |
 
-- **CMMD：正面 18.0 / 背面 21.7（+21%）**。结论：整体正/背接近，但**非对称物体背面确实更差**（CLIP-I↓、CMMD +21%），是纹理版的"单视角不可观测模糊"，但不破不糊。
+- **CMMD：正面 18.0 / 背面 21.7（+21%）**（CMMD 标量在云端 eval 计算、未随 `tex_eval_std.json` 落盘；LPIPS/CLIP-I 等表均可由该 json 本地复现）。结论：整体正/背接近，但**非对称物体背面确实更差**（CLIP-I↓、CMMD +21%），是纹理版的"单视角不可观测模糊"，但不破不糊。
 - 文件：`texture/{tex_summary_std.png, tex_eval_std.json, tex_panel.png}` + 10 张 `*_painted_gt.png`。
 
 **微调评估（完整 10 物体：确认无增益）**：推理注入 LoRA（**896/896 key 全部匹配加载**），对 10 个 held-out 重新上色配对比 base。修了早期渲染端 trimesh 场景图 bug（`No path from world→RootMesh`，加 Scene 摊平兜底 + 每物体容错续跑），**10/10 全部跑完**。8 方位平均后取中位（即"全局纹理"口径）：
@@ -197,18 +217,20 @@ Hunyuan3D-2.1 从单张图片生成带 PBR 材质的三维网格，但其输出�
 
 **(a) 端到端 3D 重建 gallery**（`gallery_results/gallery.png` + 每物体 `.glb`/`_tex.glb`）：6 个 ABO 家具，真实商品照 → Hunyuan3D-2.1 单图重建几何 → Paint 上色 → 多视角渲染（4 视角 turntable）。每行 `[输入图 | 重建几何 | 带纹理]`，并标注**绝对尺寸预测 vs GT**。CHAIR/STOOL/OTTOMAN/BED/DRESSER 重建为饱满 3D，SOFA 略扁。绝对尺寸（同 6.1 的回归头）：CHAIR 0.99/0.98m、OTTOMAN 0.92/0.91m、STOOL 0.95/0.94m（误差 <2%），BED 1.88/2.18m、DRESSER 1.39/0.98m（难例偏差大，与 6.1 重尾一致）。
 
-> 注：单图重建对**薄/对称物（花瓶/桌面/灯）会塌成 billboard**（实测 VASE r3→0.006、TABLE→0.082），这正是 6.2 相对尺度问题的直观体现——故 gallery 选体量饱满的家具展示成功重建。
+> 注：单图重建对**薄/对称物（花瓶/桌面/灯）会塌成 billboard**（薄轴沿视线被吐成先验厚度，参见 6.2 `viewrender.json` 同类薄物——镜子/项圈/鼠标垫的视角崩塌），这正是 6.2 相对尺度问题的直观体现——故 gallery 选体量饱满的家具展示成功重建。
 
 **(b) 相对尺度定性对比（公平 4 列）**（`relative_scale_multiview/relscale_compare/panel.png` + 各 `_gt/_mono/_base/_lora.glb`）：5 个最扁 held-out 物体，四列 `[GT | base 单图(原生) | base+多视角(OOD) | MV-LoRA(ours)]`（含一个强调厚度的侧视角）。**关键:加入"base 单图"是公平基线——Hunyuan 原生即单图输入,喂多视角属分布外(OOD)**;单图列才是真正该比较的原生基线。
 
 | 物体 | GT r3 | base 单图 | base+多视角(OOD) | **MV-LoRA(ours)** |
 |---|---|---|---|---|
 | B06X3W3YQD | 0.006 | 0.016 | 0.530 | **0.012** |
-| B07255WMBH | 0.012 | 0.111 | 0.019 | 0.031 |
+| B07255WMBH | 0.012 | 0.111 | 0.024 | 0.031 |
 | B073P17RRM | 0.041 | **1.000**(塌成立方体) | 0.270 | **0.127** |
-| B075HXJY3Y | 0.045 | 0.054 | 0.093 | **0.046** |
-| B075YL2S65 | 0.046 | 0.094 | 0.318 | **0.066** |
+| B075HXJY3Y | 0.045 | 0.054 | 0.103 | **0.046** |
+| B075YL2S65 | 0.046 | 0.094 | 0.323 | **0.066** |
 | **r3 误差中位** | — | 0.048 | 0.229 | **0.019** |
+
+> 口径：表内各物体格为 r3 **数值**（与 GT r3 比看偏差），末行为 |r3−GT| **误差中位**。OOD 列 r3 取自 `relscale_compare.json` 的 `base_r3`；`panel.png` 标注来自较早渲染、与落盘 json 略有出入，一律以 json 为准。
 
 - **结论(经得起公平检验)**:① **base 单图**在薄物上常把薄轴当厚(B073P17RRM 扁相框→r3=1.0 实心立方体,B07255QQ 镜子偏厚)——这正是单视角薄轴不可观测的直接证据;② **base+多视角是最差的(0.229)**,因 OOD 生成崩坏噪声——故不能用它充当"before";③ **MV-LoRA 误差中位 0.019,优于原生单图(0.048)和 OOD 多视角(0.229)**,薄板干净贴合 GT。即 MV-LoRA 同时打败了原生基线与朴素多视角基线。
 
@@ -218,7 +240,7 @@ Hunyuan3D-2.1 从单张图片生成带 PBR 材质的三维网格，但其输出�
 
 - **相对尺度**：推理需物体的**多张视图**（输入从单图→多图），这是解掉薄轴不可观测的代价；评估用干净 GT 渲染的 4 视角（受控隔离），真实多照片的域差未单独评估；20 物体规模偏小。
 - **绝对尺度**：扁/歧义类（壁画/镜/灯）单图物理欠定，反不如基线；rel_mean 17.4% 有重尾。
-- **纹理**：微调初步无增益（且完整 10 物体评估待补）；背面退化本质不可约。
+- **纹理**：完整 10 物体微调评估确认无增益（FT eval 产物在云端 `abo/phase1/tex_ft_eval/`）；背面退化本质不可约。
 - 全程单卡，数据规模（相对 500 / 纹理 150）受限于算力与磁盘。
 
 ---
@@ -227,8 +249,8 @@ Hunyuan3D-2.1 从单张图片生成带 PBR 材质的三维网格，但其输出�
 
 三类尺度模糊的贡献**都真正作用于 Hunyuan3D-2.1 主模型/管线**：
 - **绝对尺度**：冻结主干编码器 + 回归头，rel_med **7.68%（2.5× 基线）**。
-- **相对尺度**：定位为单视角薄轴不可观测，用**多视角条件 + LoRA 微调 Shape-DiT** 解决，r3 **0.144→0.031（4.6×）**，比单视角也好 2.3×。
-- **纹理**：标准量化为"背面轻度、不可约退化"无重大短板；并**成功对 Paint 主模型做 LoRA 微调**（显存 32G→18G 跑通），初步评估未见增益（与背面欠定一致，待跑满定论）。
+- **相对尺度**：定位为单视角薄轴不可观测，用**多视角条件 + LoRA 微调 Shape-DiT** 解决，r3 中位 **0.031**——较原生单视角（≈0.072）好 **2.3×**（自制数据同集配对 1.76×），较"朴素多视角"OOD 消融（0.144）好 4.6×。
+- **纹理**：标准量化为"背面轻度、不可约退化"无重大短板；并**成功对 Paint 主模型做 LoRA 微调**（显存 32G→18G 跑通），**完整 10 物体评估确认无增益**（与背面欠定一致，诚实负结果）。
 
 ---
 
@@ -238,7 +260,7 @@ Hunyuan3D-2.1 从单张图片生成带 PBR 材质的三维网格，但其输出�
 |---|---|---|---|
 | 绝对尺度 | `absolute_scale/model/scale_head_B_frozen.pt`（配冻结 dinov2-large） | `code/absolute_scale/abs_eval.py`；训练 `scale_module/hunyuan_scale.py --mode frozen` | `abs_eval.json`, `abs_viz.png` |
 | 相对尺度 | `relative_scale_multiview/model/mv_lora_ckpt-step750.ckpt`（仅 LoRA ~60MB） | `code/relative_scale_mv/{abo_dit_mv_train.yaml, dit_asl_mv.py, mv_render_data.py, mv_gen_eval_callback.py, mv_final_eval.py, run_mv_train.sh}` | `mv_final_eval_v2.json` |
-| 纹理 | 微调 LoRA ckpt（134MB，云端待下载） | `code/texture/{tex_eval_std.py, paint_gt.py}`；`tex_render_data3.py`、`paint_ft.yaml`（云端） | `tex_eval_std.json`, `tex_summary_std.png` |
+| 纹理 | 推理 LoRA ckpt `models/texture/paint_lora.ckpt`（44MB 精简、896 key；完整训练 ckpt 133.5MB 在 `texture/model/`。注：`*.ckpt` 受 .gitignore 限制不入 git，随提交包/云端分发） | `code/texture/{tex_eval_std.py, paint_gt.py}`；`tex_render_data3.py`、`paint_ft.yaml`（云端） | `tex_eval_std.json`, `tex_summary_std.png` |
 
 **推理用法**
 - 绝对尺度：`dinov2-large`(冻结) → cls 特征 → `scale_head_B_frozen.pt` 回归头 → `exp(·)` 即最长边(米)。

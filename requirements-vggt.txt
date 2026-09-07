@@ -1,0 +1,18 @@
+# Direct dependencies; observed versions: doc/vggt-environment.json
+torch
+torchvision
+numpy
+Pillow
+huggingface-hub
+einops
+safetensors
+open3d
+opencv-python
+matplotlib
+scipy
+peft
+transformers
+accelerate
+omegaconf
+# Optional Stable Diffusion texture experiments:
+diffusers

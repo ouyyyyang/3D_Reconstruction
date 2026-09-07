@@ -1,0 +1,25 @@
+{
+  "recorded_on": "2026-09-07",
+  "python": "3.11.14",
+  "platform": "macOS arm64",
+  "vggt_commit": "9e4fa662a8893ed348d048e8b57816c12593448b",
+  "note": "Observed installed metadata; full training and clean installation were not rerun during repository cleanup.",
+  "packages": {
+    "torch": "2.12.0",
+    "torchvision": "0.27.0",
+    "numpy": "2.4.5",
+    "open3d": "0.19.0",
+    "pillow": "12.2.0",
+    "huggingface_hub": "1.15.0",
+    "einops": "0.8.2",
+    "safetensors": "0.7.0",
+    "peft": "0.19.1",
+    "transformers": "5.8.1",
+    "diffusers": "0.37.1",
+    "scipy": "1.17.1",
+    "matplotlib": "3.10.9",
+    "opencv-python": "4.13.0.92",
+    "accelerate": "1.13.0",
+    "omegaconf": "2.3.0"
+  }
+}

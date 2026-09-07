@@ -4,9 +4,9 @@
 
 ## 问题与方案（完整逻辑链）
 
-1. **诊断**：相对尺度误差几乎全在**薄轴 r3**，且是单视角下的**几何不可观测模糊**——同一物体同一 DiT，仅换相机角度 r3 在 **0.002↔1.0** 剧烈摆动（见 ../relative_scale/viewrender.json）。单视角下厚度沿视线、轮廓里没有该信息，模型只能吐先验（扁物被系统性增厚 r3_bias +0.187）。VAE 非瓶颈。
+1. **诊断**：相对尺度误差几乎全在**薄轴 r3**，且是单视角下的**几何不可观测模糊**——同一物体同一 DiT，仅换相机角度 r3 在 **0.006↔1.0** 剧烈摆动（见 ../relative_scale/viewrender.json）。单视角下厚度沿视线、轮廓里没有该信息，模型只能吐先验（扁物被系统性增厚 r3_bias +0.187）。VAE 非瓶颈。
 2. **证伪朴素方案**：① base 直接喂多视角(zero-shot)不可用（OOD：部分崩、r3 0.146）；② 单视角 FM-loss 微调无信号（matched≈shuffled，整夜训练把模型练崩）。
-3. **方案**：用 Hunyuan 原生 `DinoImageEncoderMV`（4 视角，固定 sincos 视角嵌入、无新增可学参数）做条件 + **LoRA(q/k/v/o, rank16) 微调 DiT cross-attn**；FM loss。多视角让厚度可观测 → FM loss 终于有信号（训练 loss 真实波动 1.1–1.9）。lr 1e-5、grad-accum 8、ckpt-step=250 早停（避免回调重复触发的耗时 + 小数据过拟合）。
+3. **方案**：用 Hunyuan 原生 `DinoImageEncoderMV`（4 视角，固定 sincos 视角嵌入、无新增可学参数）做条件 + **LoRA(q/k/v/o, rank16) 微调 DiT cross-attn**；FM loss。多视角让厚度可观测 → FM loss 终于有信号（训练 loss 真实波动 1.1–1.9）。lr 1e-5、grad-accum 8、ckpt-step=750 早停（gen-eval 曲线在 750 步已平台 + 小数据过拟合）。
 
 ## 最终结果（v2 ckpt-750，20 个 held-out val，配对对比，r3 误差中位）
 

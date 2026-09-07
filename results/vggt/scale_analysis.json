@@ -1,0 +1,177 @@
+{
+  "dtu_depth_params_sample": {
+    "00000000_cam": [
+      425.0,
+      2.5
+    ],
+    "00000001_cam": [
+      425.0,
+      2.5
+    ],
+    "00000002_cam": [
+      425.0,
+      2.5
+    ],
+    "00000003_cam": [
+      425.0,
+      2.5
+    ],
+    "00000004_cam": [
+      425.0,
+      2.5
+    ],
+    "00000005_cam": [
+      425.0,
+      2.5
+    ],
+    "00000006_cam": [
+      425.0,
+      2.5
+    ],
+    "00000007_cam": [
+      425.0,
+      2.5
+    ]
+  },
+  "dtu_depth_range_constant_across_scans": true,
+  "log_scale_needed": {
+    "all_std": 0.05299644324013346,
+    "all_mean": 6.483878115063466,
+    "all_range": [
+      6.34885204700993,
+      6.561816047238476
+    ]
+  },
+  "constant_predictor": {
+    "fit_log_scale_const": 6.485542447948536,
+    "heldout_abs_log_error": 0.07628781144132613
+  },
+  "prior_scalehead": {
+    "present": true,
+    "exp_log_s_mean": 4.0378655910491945,
+    "exp_log_s_std": 0.10472901118838313
+  },
+  "per_scan": {
+    "scan10_train": {
+      "log_scale_needed": 6.5479454574419105,
+      "scalehead_exp_log_s": 3.9278411865234375,
+      "gt_median_mm": 666.8805541992188,
+      "pred_median": 0.9556777477264404
+    },
+    "scan11_train": {
+      "log_scale_needed": 6.453013897153796,
+      "scalehead_exp_log_s": 4.080674648284912,
+      "gt_median_mm": 613.7479858398438,
+      "pred_median": 0.9671230912208557
+    },
+    "scan12_train": {
+      "log_scale_needed": 6.55907173248712,
+      "scalehead_exp_log_s": 4.028234958648682,
+      "gt_median_mm": 641.5056762695312,
+      "pred_median": 0.909142255783081
+    },
+    "scan13_train": {
+      "log_scale_needed": 6.34885204700993,
+      "scalehead_exp_log_s": 3.8425498008728027,
+      "gt_median_mm": 523.45068359375,
+      "pred_median": 0.9153861999511719
+    },
+    "scan14_train": {
+      "log_scale_needed": 6.505047099885547,
+      "scalehead_exp_log_s": 3.9438254833221436,
+      "gt_median_mm": 645.2588500976562,
+      "pred_median": 0.9652235507965088
+    },
+    "scan15_train": {
+      "log_scale_needed": 6.528187848383585,
+      "scalehead_exp_log_s": 4.146885395050049,
+      "gt_median_mm": 661.2781372070312,
+      "pred_median": 0.9665586352348328
+    },
+    "scan16_train": {
+      "log_scale_needed": 6.494515468815374,
+      "scalehead_exp_log_s": 4.171506881713867,
+      "gt_median_mm": 642.9733276367188,
+      "pred_median": 0.9719876050949097
+    },
+    "scan17_train": {
+      "log_scale_needed": 6.491638831830256,
+      "scalehead_exp_log_s": 4.038473129272461,
+      "gt_median_mm": 663.3338623046875,
+      "pred_median": 1.0056555271148682
+    },
+    "scan18_train": {
+      "log_scale_needed": 6.474171286460529,
+      "scalehead_exp_log_s": 4.210485458374023,
+      "gt_median_mm": 607.4435424804688,
+      "pred_median": 0.9371498823165894
+    },
+    "scan19_train": {
+      "log_scale_needed": 6.480705400055493,
+      "scalehead_exp_log_s": 4.182404041290283,
+      "gt_median_mm": 613.9671630859375,
+      "pred_median": 0.941045343875885
+    },
+    "scan1_train": {
+      "log_scale_needed": 6.452841965046835,
+      "scalehead_exp_log_s": 4.0631303787231445,
+      "gt_median_mm": 602.61083984375,
+      "pred_median": 0.9497368335723877
+    },
+    "scan20_train": {
+      "log_scale_needed": 6.4822158608517295,
+      "scalehead_exp_log_s": 4.190985202789307,
+      "gt_median_mm": 615.2714233398438,
+      "pred_median": 0.9416210651397705
+    },
+    "scan2_train": {
+      "log_scale_needed": 6.462110057883558,
+      "scalehead_exp_log_s": 3.914074420928955,
+      "gt_median_mm": 616.3197021484375,
+      "pred_median": 0.9623816013336182
+    },
+    "scan3_train": {
+      "log_scale_needed": 6.425079101041728,
+      "scalehead_exp_log_s": 3.8652470111846924,
+      "gt_median_mm": 591.3406982421875,
+      "pred_median": 0.9582114815711975
+    },
+    "scan4_train": {
+      "log_scale_needed": 6.555791691236615,
+      "scalehead_exp_log_s": 3.9735851287841797,
+      "gt_median_mm": 679.5299682617188,
+      "pred_median": 0.9661942720413208
+    },
+    "scan5_train": {
+      "log_scale_needed": 6.501822737304486,
+      "scalehead_exp_log_s": 4.01733922958374,
+      "gt_median_mm": 649.1122436523438,
+      "pred_median": 0.9741235971450806
+    },
+    "scan6_train": {
+      "log_scale_needed": 6.478111900773603,
+      "scalehead_exp_log_s": 3.996295928955078,
+      "gt_median_mm": 631.5990600585938,
+      "pred_median": 0.9705842137336731
+    },
+    "scan7_train": {
+      "log_scale_needed": 6.561816047238476,
+      "scalehead_exp_log_s": 4.024819374084473,
+      "gt_median_mm": 673.1486206054688,
+      "pred_median": 0.9513722062110901
+    },
+    "scan8_train": {
+      "log_scale_needed": 6.3942722515675765,
+      "scalehead_exp_log_s": 4.058282375335693,
+      "gt_median_mm": 562.7536010742188,
+      "pred_median": 0.9404184222221375
+    },
+    "scan9_train": {
+      "log_scale_needed": 6.480351618801176,
+      "scalehead_exp_log_s": 4.080671787261963,
+      "gt_median_mm": 627.025634765625,
+      "pred_median": 0.9614005088806152
+    }
+  },
+  "interpretation": "若 DTU 深度区间恒定 且 log_scale_needed 跨 scan 方差极小，则一个忽略图像的常数预测器即可达到与前作 ScaleHead 相当的 held-out 尺度误差 → 前作 6.488→0.122 实为'记住数据集常数'，而非'从图像内容推断尺度'。真正解尺度模糊需多尺度米制数据(本网无法下载)。"
+}

@@ -1,0 +1,16 @@
+digraph G {
+  rankdir=TB; bgcolor="white"; nodesep=0.35; ranksep=0.5;
+  node [shape=box, style="rounded,filled", fontname="Arial Unicode MS", fontsize=11, margin="0.14,0.09"];
+  edge [fontname="Arial Unicode MS", fontsize=9, color="#555555"];
+  graph [fontname="Arial Unicode MS", fontsize=13, labelloc="t"];
+
+  label="图3  相对尺度修改：多视角条件 + LoRA 微调 Shape-DiT 的 cross-attention（真正“动主干”）";
+  data [label="新增数据管线：GT 网格离线渲 4 视角\n(elev/azim = 15/0, 15/90, 20/200, 75/30)\nmv_render_data.py + dit_asl_mv.py\n(自写 dataset, stack 成 [4,3,H,W])", shape=folder, style="filled", fillcolor="#EDEDED", color="#888888"];
+  mvenc [label="DinoImageEncoderMV（Hunyuan 原生类，2mv 血统；非自写）\n4 视角各过同一 DINOv2 + 固定 sincos 视角嵌入(无新增参数)\n→ 4×1370 token　★多视角让“厚度”可观测", style="rounded,filled", fillcolor="#E8EEF7", color="#5B7FB5"];
+  dit [label="Shape-DiT  HunYuanDiTPlain（主干冻结）\n✦ LoRA(rank16) 注入 cross-attention 的\nto_q / to_k / to_v / out_proj（唯一可训）\nstep-750 早停", style="rounded,filled", fillcolor="#FCE4D6", color="#C55A11", penwidth=2];
+  loss [label="训练损失：flow-matching（Linear path，预测 velocity 速度场）\n────────────────\nclean 潜变量 z1 = ShapeVAE.encode(GT 表面点云)\n噪声 z0 ~ N(0, I)\n线性插值 z_t = (1−t)·z0 + t·z1,  0 ≤ t ≤ 1\n目标速度 v* = z1 − z0\nL = E[ || v_θ(z_t, t, c_mv) − v* ||² ]\n  其中 c_mv = 4 视角条件 token\n────────────────\n★ 梯度只回传到 LoRA；单视角时 loss 对条件不敏感(无信号)，\n多视角让薄轴可观测 → loss 才有信号(训练中真实波动 ~1.1–1.9)", shape=note, style="filled", fillcolor="#FDE9E9", color="#C00000", fontcolor="#900000", fontsize=10];
+  vae [label="ShapeVAE decoder → marching cubes（冻结）", style="rounded,filled", fillcolor="#E8EEF7", color="#5B7FB5"];
+
+  data -> mvenc -> dit -> vae;
+  dit -> loss [label="训练时", style=dashed, color="#C00000", fontcolor="#C00000", constraint=false];
+}

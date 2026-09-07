@@ -1,0 +1,21 @@
+digraph G {
+  rankdir=TB; bgcolor="white"; nodesep=0.35; ranksep=0.5;
+  node [shape=box, style="rounded,filled", fontname="Arial Unicode MS", fontsize=11, margin="0.14,0.09"];
+  edge [fontname="Arial Unicode MS", fontsize=9, color="#555555"];
+  graph [fontname="Arial Unicode MS", fontsize=13, labelloc="t"];
+
+  label="图4  纹理修改：LoRA 微调 Paint 多视角 UNet + 显存手术（训练跑通，诚实负结果）";
+  in1 [label="输入：网格 + 真实照片", shape=oval, style="filled", fillcolor="#F2F2F2", color="#888888"];
+  data [label="PBR 训练数据：nvdiffrast 渲 albedo + 金属-粗糙\n(tex_render_data3.py，6 视角 · 150 物体 · 云端)", shape=folder, style="filled", fillcolor="#EDEDED", color="#888888"];
+  paint [label="Paint 多视角 UNet（SD2.1, num_view=6）+ DINOv2-giant（主干冻结）\n内部：unet + 深拷贝 unet_dual\n✦ peft 注入 LoRA(rank16) 到 to_q/to_k/to_v/to_out.0（仅 11.56M 可训）\n✦ 显存手术：双 UNet 梯度检查点 + spawn + DDP → 30GB(OOM)→18GB", style="rounded,filled", fillcolor="#FCE4D6", color="#C55A11", penwidth=2];
+  loss [label="训练损失：PBR 重建 L2 + 多视角一致性\n────────────────\nL = || albedo_pred − albedo_gt ||²      (反照率 albedo)\n  + || mr_pred − mr_gt ||²            (金属-粗糙 metallic-roughness)\n  + λ · L_一致性                       (跨 6 视角一致性约束)\n────────────────\n在“干净” albedo/mr 上(nvdiffrast UV 采样, 避免光照污染)\nbf16 · grad-accum 4 · 取 step-150", shape=note, style="filled", fillcolor="#FDE9E9", color="#C00000", fontcolor="#900000", fontsize=10];
+  bake [label="反投影烘焙 → UV 贴图（冻结）", style="rounded,filled", fillcolor="#E8EEF7", color="#5B7FB5"];
+  out [label="上色网格\n完整 10 物体评估：base ≈ FT，无可测增益（诚实负结果）", style="rounded,filled", fillcolor="#E2EFDA", color="#548235", penwidth=2];
+  note [label="性质：改 Paint 主模型——LoRA 改了 UNet 注意力权重；\n训练成功跑通，但纹理无增益（背面本质不可观测）。", shape=box, style="rounded,dashed,filled", fillcolor="#FAFAFA", color="#999999", fontcolor="#555555", fontsize=10];
+
+  in1 -> paint;
+  data -> paint [label="训练数据", style=dashed];
+  paint -> bake -> out;
+  paint -> loss [label="训练时", style=dashed, color="#C00000", fontcolor="#C00000", constraint=false];
+  bake -> note [style=invis];
+}

@@ -1,164 +1,132 @@
 <div align="center">
 
-# 基于视觉的三维重建  
-### Vision-based 3D Reconstruction
+# 基于视觉的三维重建
 
-> 基于图像 / 视频的目标三维重建项目，包含传统方法版与深度学习方法版。  
-> 输出三维点云、重建模型，并针对尺度模糊、纹理缺失等问题进行分析与优化。
+**Vision-based 3D Reconstruction**
 
-<p>
-  <img src="https://img.shields.io/badge/Python-3.10+-blue.svg" />
-  <img src="https://img.shields.io/badge/PyTorch-2.x-red.svg" />
-  <img src="https://img.shields.io/badge/OpenCV-4.x-green.svg" />
-  <img src="https://img.shields.io/badge/Platform-Linux%20%7C%20Windows-lightgrey.svg" />
-  <img src="https://img.shields.io/badge/GPU-RTX%205090-orange.svg" />
-</p>
+传统几何 · VGGT 纹理鲁棒性 · Hunyuan3D 尺度校准
+
+[实验结果](#实验结果) · [复现说明](doc/REPRODUCIBILITY.md) · [Hunyuan3D 报告](hunyuan/REPORT.md) · [传统方法](https://github.com/ouyyyyang/3D_Reconstruction/tree/tra)
 
 </div>
 
----
+围绕图像到三维结构的恢复，整理传统 SfM、VGGT 和 Hunyuan3D-2.1 三条实验路线。项目关注弱纹理条件下的重建稳定性、物体尺度估计，以及多视角信息对形状恢复的作用。
 
-## 🔍 重建效果预览
+仓库保存实验代码、配置、报告和小体积结果。数据集、基础模型、LoRA 权重与完整网格产物需要另行准备。
 
-<!--
-【备注】
-1. 这里强烈建议放一张“项目首页大图”，观感提升非常明显。
-2. 最推荐放一张横向拼图，例如：
-   左：输入图像
-   中：稀疏点云
-   右：稠密点云 / Mesh
-3. 文件建议放在 docs/assets/preview.png
-4. 如果你后面有更好的结果，也可以替换成 GIF。
--->
+## 从哪里开始
 
-<p align="center">
-  <img src="docs/assets/preview.png" width="90%" alt="reconstruction preview"/>
-</p>
+| 路线 | 内容 | 入口 |
+| --- | --- | --- |
+| 传统几何 | 特征提取与匹配、位姿估计、三角化、SfM、Bundle Adjustment | [`tra` 分支](https://github.com/ouyyyyang/3D_Reconstruction/tree/tra) |
+| VGGT | 多视图推理、点云与网格生成、纹理退化实验、深度与位姿蒸馏 LoRA | [`src/`](src/) · [复现说明](doc/REPRODUCIBILITY.md) |
+| Hunyuan3D-2.1 | 绝对尺度回归、多视角 Shape-DiT LoRA、纹理评估与跨域实验 | [`hunyuan/code/`](hunyuan/code/) · [总报告](hunyuan/REPORT.md) |
 
-<!--
-【可替换方案】
-如果你后面想改成 GIF，可以这样写：
+`main` 汇集 VGGT 代码与 Hunyuan3D 实验存档；`tra` 保留传统方法，`hunyuan` 保留原有阶段性存档。
 
-<p align="center">
-  <img src="docs/assets/demo.gif" width="85%" alt="3d reconstruction demo"/>
-</p>
--->
+## 实验结果
 
----
+### VGGT：纹理退化下的深度与位姿稳定性
 
-## ✨ 项目简介
+M3 在冻结 VGGT 的基础上训练 LoRA，同时约束深度与位姿对纹理退化的响应。下表来自已保存的[基座指标](results/vggt/depth_baseline.json)与 [M3 指标](results/vggt/depth_m3.json)，对应最高退化级别 L4。
 
-<!--
-【备注】
-这里写 1~2 段就够，不要太长。
-建议回答这几个问题：
-1. 这是个什么项目？
-2. 项目要解决什么问题？
-3. 最终输出什么结果？
-4. 为什么分成传统方法版和深度学习方法版？
--->
+| 指标 ↓ | 数据 | VGGT 基座 | M3 |
+| --- | --- | ---: | ---: |
+| 深度偏离 `dev_clean` | Co3D 测试子集 | 0.01055 | 0.00357 |
+| 深度偏离 `dev_clean` | DTU 留出子集 | 0.02406 | 0.00840 |
+| 位姿平移漂移 | DTU 留出子集 | 0.36541 | 0.11140 |
 
-本项目围绕“**基于视觉的三维重建**”展开，旨在利用图像或视频输入恢复目标的三维结构，输出稀疏点云、稠密点云及三维模型。
+`dev_clean` 比较退化输入的预测与基座在干净输入上的预测，衡量稳定性，并非绝对深度精度。每组配置为 8 个 batch、3 个视角；本次仓库整理沿用已有实验记录，没有重新训练模型。
 
-根据课程要求，项目包含两个相互独立、均可运行的实现版本：
+[完整结果表](results/vggt/RESULTS.md) · [原始实验报告](doc/results_report_v2.md)
 
-- **传统方法版**：手动实现核心计算机视觉算法，体现对经典三维重建流程的理解。
-- **深度学习方法版**：基于最新相关大模型进行改进，并完成 SFT 微调或 LoRA 适配。
+### Hunyuan3D：尺度校准与多视角形状适配
 
----
+- **绝对尺度**：冻结图像编码器并训练尺度回归头，在存档的 ABO 验证集上对比类别均值先验。
+- **相对尺度**：使用多视角条件与 Shape-DiT LoRA，评估最薄边/最长边比例的恢复。
+- **纹理**：保留正背面纹理评估和 Paint-LoRA 的负结果；现有 10 物体评估未显示可测增益。
 
-## 🌟 项目亮点
+<details>
+<summary>查看已有多视角重建对比图</summary>
 
-<!--
-【备注】
-这里适合写“这个项目有什么值得一看”的点。
-建议控制在 4~6 条。
--->
+![自制数据上的 GT、原生单视角、朴素多视角与 MV-LoRA 对比](hunyuan/custom_results/custom_figure/composite_panel.png)
 
-- 双版本独立实现，覆盖传统几何方法与深度学习方法
-- 支持手机拍照 / 多视图图像输入
-- 支持从图像采集、预处理到三维模型输出的完整流程
-- 可输出稀疏点云、稠密点云与三维网格模型
-- 包含实验对比、误差分析与可视化展示
+朴素多视角属于输入分布变化下的消融对照；原生单视角才是部署基线。图中保留失败与不完整的重建结果。
 
----
+</details>
 
-## 🧠 方法总览
+[Hunyuan3D 总报告](hunyuan/REPORT.md) · [跨域实验](hunyuan/custom_dataset_experiment_REPORT.md) · [结果索引](hunyuan/README.md)
 
-<!--
-【备注】
-这里建议放一张流程图，非常加分。
-例如：
-数据采集 → 相机标定 → 特征提取 → 特征匹配 → SfM → BA → MVS → 输出模型
-如果后面有深度学习路线图，也可以再放一张。
--->
+## 快速开始：VGGT
 
-<p align="center">
-  <img src="docs/assets/pipeline.png" width="92%" alt="pipeline"/>
-</p>
+以下示例适用于 Linux/macOS，使用 Python 3.11。代码包含 CUDA、Apple Silicon MPS 和 CPU 设备选择；完整实验对内存、显存和数据有额外要求，见[复现说明](doc/REPRODUCIBILITY.md)。
 
-### 传统方法版
-<!--
-【备注】
-这里先写流程概述，不要一开始写太细。
--->
-1. 相机标定与去畸变  
-2. 特征提取与特征匹配  
-3. 本质矩阵 / 基础矩阵估计  
-4. 两视图初始化  
-5. 增量式 SfM 重建  
-6. Bundle Adjustment 优化  
-7. 稠密重建（可选）  
-8. 点云 / 网格模型输出  
-
-### 深度学习方法版
-<!--
-【备注】
-这里写你们后续深度学习版的总路线。
-后面你填具体模型名、改进点、微调方式。
--->
-1. 选择基础大模型  
-2. 构建训练 / 微调数据  
-3. 设计模型改进策略  
-4. 进行 SFT / LoRA 微调  
-5. 执行推理与三维重建输出  
-6. 与传统方法进行对比分析  
-
----
-
-## 🗂️ 项目结构
-
-<!--
-【备注】
-这里尽量和你的实际仓库结构一致。
-如果后面目录改了，这里也要同步。
--->
+### 1. 获取代码与依赖
 
 ```bash
-.
-├── README.md
-├── docs/                    # 文档、开题报告、实验记录、结果截图
-├── data/                    # 数据集
-│   ├── raw/
-│   ├── processed/
-│   └── splits/
-├── configs/                 # 配置文件
-├── scripts/                 # 训练、推理、评测、可视化脚本
-├── outputs/                 # 输出结果：点云、模型、日志等
-├── checkpoints/             # 模型权重
-├── traditional/             # 传统方法版
-│   ├── calibrate/
-│   ├── features/
-│   ├── matching/
-│   ├── geometry/
-│   ├── sfm/
-│   ├── mvs/
-│   └── utils/
-├── deep_learning/           # 深度学习方法版
-│   ├── datasets/
-│   ├── models/
-│   ├── trainer/
-│   ├── inference/
-│   ├── lora/
-│   └── utils/
-└── requirements.txt
+git clone https://github.com/ouyyyyang/3D_Reconstruction.git
+cd 3D_Reconstruction
+python3.11 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-vggt.txt
+git clone https://github.com/facebookresearch/vggt.git external/vggt
+git -C external/vggt checkout 9e4fa662a8893ed348d048e8b57816c12593448b
+```
+
+依赖清单未锁定全部传递依赖；[环境版本记录](doc/vggt-environment.json)和固定的 VGGT commit 用于定位本地实验环境。
+
+### 2. 准备基础权重与输入图像
+
+```bash
+python scripts/dl_vggt.py
+```
+
+脚本从 `facebook/VGGT-1B` 获取 `model.pt`，保存为 `external/vggt-mps/models/vggt_model.pt`。该目录名是现有加载器的约定，无需额外安装 `vggt-mps` 仓库。下载需要网络连接和数 GB 磁盘空间。
+
+将同一物体的多视角 JPG/PNG 图片放入 `data/my_object/images/`，尽量保留视角之间的重叠区域。
+
+### 3. 生成预测、点云与网格
+
+```bash
+python src/run_vggt.py \
+  --image_dir data/my_object/images \
+  --num_views 8 \
+  --out outputs/my_object/pred.npz
+
+python src/make_pointcloud.py \
+  --vggt outputs/my_object/pred.npz \
+  --out outputs/my_object/points.ply \
+  --conf_percentile 50
+
+python src/make_mesh.py \
+  --pcd outputs/my_object/points.ply \
+  --out_dir outputs/my_object/mesh
+```
+
+网格步骤会尝试 Poisson 重建，失败时尝试 Ball Pivoting；最终结果取决于点云质量和 Open3D 环境。VGGT 输出的坐标不能直接当作米制尺寸。
+
+## 训练与评测
+
+数据格式、LoRA 训练入口和运行条件统一放在 [doc/REPRODUCIBILITY.md](doc/REPRODUCIBILITY.md)。Hunyuan3D 实验有独立的上游环境和 CUDA 依赖，参见 [hunyuan/code/README.md](hunyuan/code/README.md)。
+
+## 仓库结构
+
+```text
+src/                  VGGT 推理、几何重建、训练与评测
+scripts/              权重下载、数据准备、实验编排
+doc/                  复现说明、实验设计与阶段报告
+results/vggt/         已有 VGGT 实验的小体积指标与图表
+hunyuan/              Hunyuan3D 代码、报告、配置与结果
+requirements-vggt.txt VGGT 路线依赖
+```
+
+## 已知边界
+
+- VGGT 的 DTU 尺度实验未证明跨场景尺度泛化；常数预测器的对照分析保留在报告中。
+- VGGT 的纹理退化为合成扰动，不能直接推断对所有真实弱纹理场景都有效。
+- 多视角 Hunyuan3D 方法需要多张输入，比较时需要说明输入差异。
+- 这里保存的是实验实现与历史结果，尚未提供完整自动化环境验收或预训练权重发布。
+
+## 致谢与许可
+
+基于 [VGGT](https://github.com/facebookresearch/vggt)、[Hunyuan3D-2.1](https://github.com/Tencent-Hunyuan/Hunyuan3D-2.1) 和 Open3D 等项目开展实验。仓库代码许可证见 [LICENSE](LICENSE)；外部代码、模型与数据分别遵循其来源的许可条款。
